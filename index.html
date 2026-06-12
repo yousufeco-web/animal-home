@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animal Matching Game</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background-color: #f0f8ff;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        #game-board {
+            background-color: white;
+            border: 4px solid #4CAF50;
+            border-radius: 15px;
+            padding: 30px;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        #home-container {
+            margin-bottom: 40px;
+        }
+
+        .home-box {
+            width: 250px;
+            height: 250px;
+            border: 3px dashed #ccc;
+            border-radius: 15px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #fafafa;
+            transition: background-color 0.3s;
+        }
+
+        .home-box.hover {
+            background-color: #e8f5e9;
+            border-color: #4CAF50;
+        }
+
+        .home-image {
+            max-width: 150px;
+            max-height: 150px;
+            margin-bottom: 10px;
+        }
+
+        #animals-container {
+            display: flex;
+            justify-content: space-around;
+            border-top: 2px dashed #ccc;
+            padding-top: 20px;
+        }
+
+        .animal-box {
+            width: 100px;
+            height: 100px;
+            cursor: grab;
+            transition: transform 0.2s;
+        }
+
+        .animal-box:active {
+            cursor: grabbing;
+        }
+
+        .animal-box:hover {
+            transform: scale(1.1);
+        }
+
+        .animal-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        #play-again-btn {
+            display: none;
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: inherit;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        #play-again-btn:hover {
+            background-color: #45a049;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Match the Animal to Its Home!</h1>
+    
+    <div id="game-board">
+        <div id="home-container">
+            </div>
+
+        <div id="animals-container">
+            <div class="animal-box" draggable="true" id="bird">
+                <img src="bird.png" alt="Bird" class="animal-image" onerror="this.src='https://via.placeholder.com/100?text=Bird'">
+            </div>
+            <div class="animal-box" draggable="true" id="bee">
+                <img src="bee.png" alt="Bee" class="animal-image" onerror="this.src='https://via.placeholder.com/100?text=Bee'">
+            </div>
+            <div class="animal-box" draggable="true" id="bear">
+                <img src="bear.png" alt="Bear" class="animal-image" onerror="this.src='https://via.placeholder.com/100?text=Bear'">
+            </div>
+            <div class="animal-box" draggable="true" id="dog">
+                <img src="dog.png" alt="Dog" class="animal-image" onerror="this.src='https://via.placeholder.com/100?text=Dog'">
+            </div>
+        </div>
+        
+        <button id="play-again-btn">Play Again</button>
+    </div>
+
+    <script>
+        // Game Data
+        const pairs = [
+            { animalId: 'dog', homeImage: 'doghouse.png', homeName: 'doghouse' },
+            { animalId: 'bird', homeImage: 'nest.png', homeName: 'nest' },
+            { animalId: 'bee', homeImage: 'beehive.png', homeName: 'beehive' },
+            { animalId: 'bear', homeImage: 'cave.png', homeName: 'cave' }
+        ];
+
+        let currentRound = 0;
+
+        // DOM Elements
+        const homeContainer = document.getElementById('home-container');
+        const animals = document.querySelectorAll('.animal-box');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const animalsContainer = document.getElementById('animals-container');
+
+        // Text-to-Speech Function
+        function speak(text) {
+            // Cancel any currently playing speech to prevent overlap
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.9; // Slightly slower for kids
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Initialize or Restart Game
+        function startGame() {
+            currentRound = 0;
+            playAgainBtn.style.display = 'none';
+            animalsContainer.style.display = 'flex';
+            
+            // Make all animals visible and draggable again
+            animals.forEach(animal => {
+                animal.style.opacity = '1';
+                animal.setAttribute('draggable', 'true');
+            });
+            
+            loadRound();
+        }
+
+        // Load a specific round
+        function loadRound() {
+            if (currentRound >= pairs.length) {
+                endGame();
+                return;
+            }
+
+            const currentPair = pairs[currentRound];
+            
+            // Build the target area
+            homeContainer.innerHTML = `
+                <div class="home-box" id="current-home" data-target="${currentPair.animalId}">
+                    <img src="${currentPair.homeImage}" alt="${currentPair.homeName}" class="home-image" onerror="this.src='https://via.placeholder.com/150?text=${currentPair.homeName}'">
+                    <p>Drop here!</p>
+                </div>
+            `;
+
+            setupDropZone();
+
+            // Announce the home (Slight delay so the browser has time to load)
+            setTimeout(() => {
+                speak(`Who lives in the ${currentPair.homeName}?`);
+            }, 500);
+        }
+
+        // End Game logic
+        function endGame() {
+            homeContainer.innerHTML = `<h2>🎉 All animals are home! 🎉</h2>`;
+            animalsContainer.style.display = 'none';
+            playAgainBtn.style.display = 'inline-block';
+            speak("Good job!");
+        }
+
+        // Setup Drag Events for Animals
+        animals.forEach(animal => {
+            animal.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', e.target.id || e.target.parentElement.id);
+            });
+        });
+
+        // Setup Drop Events for the current Home Box
+        function setupDropZone() {
+            const dropZone = document.getElementById('current-home');
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault(); // Necessary to allow dropping
+                dropZone.classList.add('hover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('hover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('hover');
+                
+                const draggedAnimalId = e.dataTransfer.getData('text/plain');
+                const targetAnimalId = dropZone.getAttribute('data-target');
+
+                if (draggedAnimalId === targetAnimalId) {
+                    // Correct Match
+                    speak("Correct!");
+                    
+                    // Visually disable the animal that was correctly placed
+                    const draggedElement = document.getElementById(draggedAnimalId);
+                    draggedElement.style.opacity = '0.3';
+                    draggedElement.setAttribute('draggable', 'false');
+
+                    // Move to next round after a short pause
+                    currentRound++;
+                    setTimeout(() => {
+                        loadRound();
+                    }, 1500);
+                } else {
+                    // Incorrect Match
+                    speak("Try again.");
+                    // HTML5 drag and drop automatically snaps the item back if we don't append it to the drop zone
+                }
+            });
+        }
+
+        // Event Listeners
+        playAgainBtn.addEventListener('click', startGame);
+
+        // Start the game on initial load
+        // Note: Browsers require user interaction before allowing audio to play automatically. 
+        // Adding a slight click requirement or starting right away (may block first audio).
+        window.onload = () => {
+            // We start the game, but the first TTS might require a click depending on browser policies
+            startGame();
+        };
+
+    </script>
+</body>
+</html>
